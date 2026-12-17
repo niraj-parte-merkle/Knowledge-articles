@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GA4 360 Monthly Brief — Data Manager (Beta)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --brand: #EE4D2D;
+      --brand-dark: #C9381B;
+      --brand-tint: #FFF5F2;
+      --brand-border: #FFD6CC;
+      --ink: #18181B;
+      --muted: #52525B;
+      --surface: #FAFAFA;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--surface);
+      color: var(--muted);
+      margin: 0;
+    }
+    .font-display { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+
+    /* Brand utility classes driven by CLIENT_CONFIG */
+    .text-brand { color: var(--brand); }
+    .bg-brand { background-color: var(--brand); }
+    .bg-brand:hover { background-color: var(--brand-dark); }
+    .bg-brand-tint { background-color: var(--brand-tint); }
+    .border-brand { border-color: var(--brand); }
+    .border-brand-soft { border-color: var(--brand-border); }
+
+    .card-shadow {
+      box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 20px rgba(24, 24, 27, 0.05);
+    }
+
+    .fade-in { animation: fadeIn 0.28s ease-out forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Interactive Map Nodes */
+    .map-node {
+      width: 100%;
+      text-align: left;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+      cursor: pointer;
+    }
+    .map-node:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    .map-node.dimmed {
+      opacity: 0.28;
+      filter: grayscale(50%);
+    }
+    .map-node.highlighted {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px -6px rgba(24, 24, 27, 0.14);
+      border-color: var(--brand) !important;
+    }
+    .map-node.selected {
+      border-color: var(--brand) !important;
+      background-color: var(--brand-tint) !important;
+      box-shadow: 0 0 0 2px var(--brand-border);
+    }
+
+    /* Animated SVG Connectors */
+    .connector-path {
+      fill: none;
+      stroke: #CBD5E1;
+      stroke-width: 2;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.2s ease;
+    }
+    .connector-flow {
+      fill: none;
+      stroke: #94A3B8;
+      stroke-width: 2;
+      stroke-dasharray: 4 10;
+      animation: flowDash 1.4s linear infinite;
+      transition: stroke 0.2s ease, opacity 0.2s ease;
+    }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -28; }
+    }
+    .connector-path.broken {
+      stroke: #EF4444;
+      stroke-dasharray: 5 5;
+      stroke-width: 2.25;
+    }
+    .connector-path.dimmed,
+    .connector-flow.dimmed {
+      opacity: 0.12;
+    }
+    .connector-path.highlighted {
+      stroke: var(--brand);
+      stroke-width: 2.75;
+      opacity: 1;
+    }
+    .connector-flow.highlighted {
+      stroke: var(--brand);
+      stroke-width: 2.75;
+      opacity: 1;
+    }
+    .connector-path.highlighted.broken {
+      stroke: #DC2626;
+    }
+  </style>
+</head>
+<body class="antialiased pb-12 selection:bg-zinc-900 selection:text-white">
+
+  <!-- HEADER -->
+  <header class="w-full bg-white border-b border-zinc-200 relative overflow-hidden">
+    <div class="h-1.5 w-full bg-brand"></div>
+    <div class="w-full max-w-6xl mx-auto px-5 sm:px-8 pt-7 pb-10">
+      <!-- Co-Branded Top Bar -->
+      <div class="flex items-center justify-between gap-4 pb-7 mb-7 border-b border-zinc-100 w-full">
+        <img id="logo-client" src="" alt="Client Logo" class="h-10 sm:h-12 object-contain" />
+        <div class="flex items-center gap-3">
+          <span class="hidden sm:inline-block text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Prepared by</span>
+          <img id="logo-merkle" src="" alt="Merkle Logo" class="h-8 sm:h-10 object-contain" />
+        </div>
+      </div>
+
+      <!-- Title & Intro -->
+      <div class="w-full">
+        <div class="inline-flex items-center gap-2 bg-brand-tint border border-brand-soft text-brand text-[11px] font-semibold px-3 py-1 rounded-full uppercase tracking-wider mb-4">
+          <span class="w-1.5 h-1.5 rounded-full bg-brand"></span>
+          <span id="edition-label">GA4 360 Client Brief</span>
+        </div>
+
+        <h1 class="font-display text-3xl sm:text-4xl font-extrabold text-zinc-900 tracking-tight leading-tight">
+          Google Analytics <span class="text-brand">Data Manager (Beta)</span>
+        </h1>
+
+        <p class="mt-4 text-base sm:text-lg text-zinc-700 leading-relaxed">
+          One visual map for every tag, CRM feed, and ad export connected to your GA4 360 property—so broken pipelines get caught before they drain Smart Bidding performance.
+        </p>
+
+        <p class="mt-3 text-sm text-zinc-500 leading-relaxed">
+          <strong class="text-zinc-700 font-semibold">Last month:</strong> We covered <em>Multi-Source Events</em> for recovering ad-blocked purchases via server-side imports. As more teams plug feeds into GA4, keeping track of what is flowing—and what silently stopped—becomes the next bottleneck.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full max-w-6xl mx-auto px-5 sm:px-8 mt-8 space-y-10">
+
+    <!-- WHY THIS MATTERS (REAL OPERATIONAL PAIN) -->
+    <section class="w-full bg-zinc-900 text-zinc-100 rounded-2xl p-6 sm:p-8 card-shadow relative overflow-hidden">
+      <div class="absolute -right-24 -top-24 w-64 h-64 rounded-full opacity-20 blur-3xl bg-brand pointer-events-none"></div>
+
+      <div class="relative z-10 grid md:grid-cols-12 gap-6 items-start">
+        <div class="md:col-span-7 space-y-3">
+          <span class="text-[11px] font-mono uppercase tracking-widest text-amber-400">Why it matters at scale</span>
+          <h2 class="font-display text-2xl font-bold text-white leading-snug">
+            Fixing the cross-team blind spot in GA4 360
+          </h2>
+          <p class="text-sm text-zinc-300 leading-relaxed">
+            In large setups, Web Engineering owns GTM, Data Engineering maintains CRM order feeds, and Performance Marketing runs Google Ads. Because no one shares a single view of those connections, two expensive mistakes happen regularly:
+          </p>
+          <ul class="space-y-2 text-sm text-zinc-300 pt-1">
+            <li class="flex gap-2.5">
+              <span class="text-red-400 font-bold">01.</span>
+              <span><strong class="text-white">Silent feed drops:</strong> An OAuth token expires mid-campaign and offline purchase recovery stops for days before anyone notices a dip in ROAS.</span>
+            </li>
+            <li class="flex gap-2.5">
+              <span class="text-amber-400 font-bold">02.</span>
+              <span><strong class="text-white">Duplicate pipelines:</strong> Marketing wires a direct Google Ads conversion import for events that already flow through GA4, double-counting revenue.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="md:col-span-5 bg-white/5 border border-white/10 rounded-xl p-5 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400">What Data Manager changes</div>
+          <p class="text-sm text-zinc-200 leading-relaxed">
+            Instead of clicking through five different Admin menus, Data Manager lays out every source, stream, and export on one screen. Broken feeds flag in <span class="text-red-400 font-semibold">red</span> with a direct repair action.
+          </p>
+          <div class="pt-3 border-t border-white/10 text-xs text-zinc-400">
+            Try the interactive walkthrough below to trace lineage and repair a simulated CRM token outage.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE SIMULATION -->
+    <div class="w-full">
+      <section id="simulation" class="w-full bg-white rounded-2xl border border-zinc-200 card-shadow overflow-hidden">
+        <!-- Top Bar -->
+        <div class="bg-zinc-50/80 border-b border-zinc-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1.5">
+              <span class="bg-brand text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Interactive Demo</span>
+              <span class="text-[11px] font-mono text-zinc-500">Admin &gt; My preferences &gt; Data Manager</span>
+            </div>
+            <h2 class="font-display text-xl sm:text-2xl font-bold text-zinc-900">GA4 Data Connection Map</h2>
+            <p class="text-xs sm:text-sm text-zinc-600 mt-1">
+              <strong>Hover</strong> any card to preview lineage. <strong>Click</strong> to lock it and inspect details—start with the <span class="text-red-600 font-semibold">red CRM node</span>.
+            </p>
+          </div>
+
+          <!-- Status + Controls -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Health & Revenue Impact Pill -->
+            <div id="health-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 transition-colors">
+              <span id="health-dot" class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+              <span id="health-text">1 Pipeline Error · 150 Orders Queued</span>
+            </div>
+
+            <!-- View Switcher -->
+            <div class="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5">
+              <button id="btn-mini-map" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-zinc-600 hover:text-zinc-900 transition-colors">
+                Mini Map
+              </button>
+              <button id="btn-expanded-map" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-brand text-white transition-colors">
+                Full Map
+              </button>
+            </div>
+
+            <!-- Reset Button (shown after fixing) -->
+            <button id="btn-reset" type="button" class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 transition-colors" title="Replay the error state">
+              ↺ Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- MINI MAP VIEW -->
+        <div id="view-mini-map" class="hidden p-6 sm:p-8 bg-zinc-50/40 fade-in">
+          <div class="w-full bg-white border border-zinc-200 rounded-xl p-5 sm:p-6">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-5 pb-3 border-b border-zinc-100">
+              <div>
+                <h3 class="font-display font-bold text-zinc-900 text-base">Mini Map Overview</h3>
+                <p class="text-xs text-zinc-500">Default collapsed view inside GA4 Data Manager.</p>
+              </div>
+              <button id="btn-expand-from-mini" type="button" class="text-xs font-semibold text-brand hover:underline">
+                Open Full Connection Map →
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-center">
+              <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200">
+                <div class="text-2xl font-display font-extrabold text-zinc-900">3</div>
+                <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mt-0.5">Sources</div>
+                <div id="mini-error-tag" class="mt-2 inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">1 Error</div>
+              </div>
+              <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200">
+                <div class="text-2xl font-display font-extrabold text-zinc-900">3</div>
+                <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mt-0.5">Data Types</div>
+                <div class="mt-2 inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700">Web · App · Offline</div>
+              </div>
+              <div class="p-4 rounded-xl bg-brand-tint border border-brand-soft">
+                <div class="text-2xl font-display font-extrabold text-brand">2</div>
+                <div class="text-[11px] font-semibold text-zinc-800 uppercase tracking-wide mt-0.5">Streams</div>
+                <div class="mt-2 inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-white text-brand border border-brand-soft">Source Property</div>
+              </div>
+              <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200">
+                <div class="text-2xl font-display font-extrabold text-zinc-900">2</div>
+                <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mt-0.5">Exports</div>
+                <div class="mt-2 inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Active</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EXPANDED MAP VIEW -->
+        <div id="view-expanded-map" class="p-5 sm:p-7 bg-white fade-in">
+          <!-- Mobile scroll hint -->
+          <div class="lg:hidden text-[11px] text-zinc-400 text-center mb-3 font-medium">
+            ← Swipe horizontally to inspect all 4 columns →
+          </div>
+
+          <div class="overflow-x-auto pb-2">
+            <div id="map-canvas" class="relative w-full min-w-[820px] py-1">
+              <!-- Dynamic SVG Layer -->
+              <svg id="map-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0"></svg>
+
+              <!-- 4 Columns -->
+              <div class="grid grid-cols-4 gap-8 relative z-10">
+
+                <!-- COL 1: DATA SOURCES -->
+                <div class="space-y-3.5">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 pb-2">
+                    1. Data Sources
+                  </div>
+
+                  <button type="button" id="node-src-gtm" data-node="src-gtm" class="map-node bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <span class="text-[10px] font-semibold uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded">Tagging</span>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500" title="Healthy"></span>
+                    </div>
+                    <div class="font-display font-bold text-sm text-zinc-900">Google Tag Manager</div>
+                    <div id="label-gtm-id" class="text-[11px] text-zinc-500 font-mono mt-0.5">GTM-SHPSG01</div>
+                  </button>
+
+                  <button type="button" id="node-src-crm" data-node="src-crm" class="map-node bg-red-50/50 border-2 border-red-400 rounded-xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <span id="crm-badge" class="text-[10px] font-bold uppercase text-red-700 bg-red-100 px-2 py-0.5 rounded">Error · Click to Fix</span>
+                      <span id="crm-dot" class="w-2 h-2 rounded-full bg-red-500 animate-pulse" title="Broken Connection"></span>
+                    </div>
+                    <div id="label-crm-name" class="font-display font-bold text-sm text-zinc-900">Shopee CRM &amp; Orders</div>
+                    <div class="text-[11px] text-zinc-500 font-mono mt-0.5">Data Manager API</div>
+                  </button>
+
+                  <button type="button" id="node-src-sdk" data-node="src-sdk" class="map-node bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <span class="text-[10px] font-semibold uppercase text-amber-700 bg-amber-50 px-2 py-0.5 rounded">Mobile SDK</span>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500" title="Healthy"></span>
+                    </div>
+                    <div class="font-display font-bold text-sm text-zinc-900">Firebase App SDK</div>
+                    <div id="label-sdk-sub" class="text-[11px] text-zinc-500 font-mono mt-0.5">iOS &amp; Android</div>
+                  </button>
+                </div>
+
+                <!-- COL 2: DATA TYPES -->
+                <div class="space-y-3.5">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 pb-2">
+                    2. Data Types
+                  </div>
+
+                  <button type="button" id="node-type-web" data-node="type-web" class="map-node bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm">
+                    <div class="text-[10px] font-semibold uppercase text-zinc-400 mb-1">Client-Side</div>
+                    <div class="font-display font-bold text-sm text-zinc-900">Web Behavioral Events</div>
+                    <div class="text-[11px] text-zinc-500 font-mono mt-0.5">page_view, purchase</div>
+                  </button>
+
+                  <button type="button" id="node-type-offline" data-node="type-offline" class="map-node bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm">
+                    <div class="text-[10px] font-semibold uppercase text-brand mb-1">Multi-Source Import</div>
+                    <div class="font-display font-bold text-sm text-zinc-900">Offline Purchase Events</div>
+                    <div class="text-[11px] text-zinc-500 font-mono mt-0.5">transaction_id + UPD</div>
+                  </button>
+
+                  <button type="button" id="node-type-app" data-node="type-app" class="map-node bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm">
+                    <div class="text-[10px] font-semibold uppercase text-zinc-400 mb-1">App Telemetry</div>
+                    <div class="font-display font-bold text-sm text-zinc-900">In-App Conversions</div>
+                    <div class="text-[11px] text-zinc-500 font-mono mt-0.5">app_instance_id</div>
+                  </button>
+                </div>
+
+                <!-- COL 3: PROPERTY & STREAMS -->
+                <div class="space-y-3.5 flex flex-col justify-center">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 pb-2">
+                    3. Property &amp; Streams
+                  </div>
+
+                  <button type="button" id="node-prop-web" data-node="prop-web" class="map-node bg-brand-tint border border-brand-soft rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[10px] font-bold uppercase text-brand">Web Stream</span>
+                      <span id="label-web-stream" class="text-[10px] font-mono text-zinc-500">G-SHPSG99</span>
+                    </div>
+                    <div id="label-prop-web" class="font-display font-bold text-sm text-zinc-900">Shopee SG Web</div>
+                    <div class="text-[11px] text-zinc-600 mt-1">Deduplicates Web + Offline</div>
+                  </button>
+
+                  <button type="button" id="node-prop-app" data-node="prop-app" class="map-node bg-brand-tint border border-brand-soft rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[10px] font-bold uppercase text-brand">App Stream</span>
+                      <span id="label-app-stream" class="text-[10px] font-mono text-zinc-500">APP-SG02</span>
+                    </div>
+                    <div id="label-prop-app" class="font-display font-bold text-sm text-zinc-900">Shopee SG App</div>
+                    <div class="text-[11px] text-zinc-600 mt-1">iOS &amp; Android Unified</div>
+                  </button>
+                </div>
+
+                <!-- COL 4: DATA EXPORT -->
+                <div class="space-y-3.5 flex flex-col justify-center">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 pb-2">
+                    4. Data Exports
+                  </div>
+
+                  <button type="button" id="node-exp-gads" data-node="exp-gads" class="map-node bg-white border border-zinc-200 rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <span class="text-[10px] font-semibold uppercase text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Active Link</span>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </div>
+                    <div id="label-gads-name" class="font-display font-bold text-sm text-zinc-900">Google Ads (SG)</div>
+                    <div class="text-[11px] text-zinc-500 mt-1">Key Events &amp; Audiences</div>
+                  </button>
+
+                  <button type="button" id="node-exp-bq" data-node="exp-bq" class="map-node bg-white border border-zinc-200 rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-1.5">
+                      <span class="text-[10px] font-semibold uppercase text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">Streaming</span>
+                      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </div>
+                    <div class="font-display font-bold text-sm text-zinc-900">BigQuery Warehouse</div>
+                    <div class="text-[11px] text-zinc-500 mt-1">GA4 360 Raw Export</div>
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUMMARY INSPECTOR PANEL -->
+        <div id="summary-panel" class="border-t border-zinc-200 bg-zinc-50 px-5 sm:px-6 py-5">
+          <div id="summary-empty" class="flex items-center gap-3 text-sm text-zinc-600">
+            <div class="w-7 h-7 rounded-full bg-brand-tint border border-brand-soft text-brand flex items-center justify-center font-bold text-xs flex-shrink-0">i</div>
+            <span>Click any node above to inspect its configuration and lineage. Click <strong class="text-zinc-900">CRM &amp; Orders</strong> to test the one-click repair flow.</span>
+          </div>
+
+          <div id="summary-content" class="hidden fade-in flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
+            <div class="space-y-1.5 w-full">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="card-category" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-200 text-zinc-700"></span>
+                <span id="card-status" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"></span>
+              </div>
+              <h3 id="card-title" class="font-display text-base sm:text-lg font-bold text-zinc-900"></h3>
+              <p id="card-desc" class="text-sm text-zinc-600 leading-relaxed"></p>
+              <div id="card-meta" class="text-xs font-mono text-zinc-500 pt-0.5"></div>
+            </div>
+            <div id="card-actions" class="flex-shrink-0 flex items-center gap-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER-ALIGNED BIG REPORT BUTTON UNDER INTERACTIVE MAPPING -->
+      <div class="mt-5 flex justify-center w-full">
+        <a
+          id="btn-data-manager-report"
+          href="https://analytics.google.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-brand text-white font-display font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all"
+        >
+          <span>GA4 Data Manager Report</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+          </svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- 3 PRACTICAL BENEFITS -->
+    <section class="w-full grid md:grid-cols-3 gap-5">
+      <div class="bg-white p-6 rounded-2xl border border-zinc-200 card-shadow">
+        <div class="text-xs font-mono font-semibold text-brand uppercase tracking-wider mb-2">01 · Bidding</div>
+        <h3 class="font-display font-bold text-zinc-900 text-base mb-2">Catch feed outages early</h3>
+        <p class="text-sm text-zinc-600 leading-relaxed">
+          Spot expired tokens or stalled CRM imports immediately instead of discovering a conversion drop in weekly Google Ads reporting.
+        </p>
+      </div>
+
+      <div class="bg-white p-6 rounded-2xl border border-zinc-200 card-shadow">
+        <div class="text-xs font-mono font-semibold text-amber-600 uppercase tracking-wider mb-2">02 · Governance</div>
+        <h3 class="font-display font-bold text-zinc-900 text-base mb-2">Stop duplicate pipelines</h3>
+        <p class="text-sm text-zinc-600 leading-relaxed">
+          Before setting up a new Google Ads import, teams can verify in seconds whether those conversions already flow out of GA4.
+        </p>
+      </div>
+
+      <div class="bg-white p-6 rounded-2xl border border-zinc-200 card-shadow">
+        <div class="text-xs font-mono font-semibold text-emerald-600 uppercase tracking-wider mb-2">03 · Audits</div>
+        <h3 class="font-display font-bold text-zinc-900 text-base mb-2">Cut audit time in half</h3>
+        <p class="text-sm text-zinc-600 leading-relaxed">
+          Trace data end-to-end from GTM or CRM all the way to BigQuery and Ads in one view—useful for quarterly reviews and new-hire onboarding.
+        </p>
+      </div>
+    </section>
+
+    <!-- ROLLOUT & GA4 360 PREREQUISITES -->
+    <section class="w-full bg-white border border-zinc-200 rounded-2xl p-6 sm:p-8 card-shadow space-y-5">
+      <div>
+        <h2 class="font-display font-bold text-zinc-900 text-xl">What to know before enabling it</h2>
+        <p class="text-sm text-zinc-600 mt-1">Data Manager is rolling out in Beta now. Keep these GA4 360 constraints in mind:</p>
+      </div>
+
+      <!-- Architecture Callout -->
+      <div class="w-full bg-amber-50/90 border border-amber-200 rounded-xl p-4 text-sm text-amber-950 flex gap-3 items-start">
+        <svg class="w-5 h-5 flex-shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+        </svg>
+        <div>
+          <strong>Source Properties only (for now):</strong> Data Manager is not yet supported on GA4 360 <strong>Subproperties</strong> or <strong>Roll-up Properties</strong>. Switch to your primary Source Property with <strong>Editor access or higher</strong> to see it.
+        </div>
+      </div>
+
+      <div class="w-full grid sm:grid-cols-2 gap-4 text-sm text-zinc-700">
+        <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80">
+          <div class="text-[11px] font-bold text-brand uppercase tracking-wider mb-1">Where to find it</div>
+          Go to <strong>Admin &gt; My preferences &gt; Data Manager</strong> inside your GA4 360 Source Property.
+        </div>
+        <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80">
+          <div class="text-[11px] font-bold text-brand uppercase tracking-wider mb-1">New first-party feeds</div>
+          Configure new CRM or offline order connections directly from the Data Manager screen.
+        </div>
+        <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80">
+          <div class="text-[11px] font-bold text-brand uppercase tracking-wider mb-1">Existing Google Ads / GMP links</div>
+          No migration required—keep managing existing product links in Google Ads or GMP as usual.
+        </div>
+        <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80">
+          <div class="text-[11px] font-bold text-brand uppercase tracking-wider mb-1">Existing Data Imports</div>
+          Any GA4 Data Imports you already run will show up automatically inside the map.
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSING LINE -->
+    <p class="w-full border-t border-zinc-200 pt-6 text-sm text-zinc-500 leading-relaxed">
+      Cleaner visibility across tags, streams, and imports means fewer blind spots and steadier bidding signals across your property.
+    </p>
+
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CLIENT_CONFIG — Edit ONLY this block to spin up a new client edition
+     * =========================================================================
+     */
+    const CLIENT_CONFIG = {
+      clientName: 'Shopee SG',
+      domain: 'shopee.sg',
+      editionLabel: 'GA4 360 Client Brief · November Edition',
+      dataManagerReportUrl: 'https://analytics.google.com/',
+      colors: {
+        primary: '#EE4D2D',
+        primaryDark: '#C9381B',
+        tint: '#FFF5F2',
+        border: '#FFD6CC'
+      },
+      logos: {
+        client: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Shopee.svg/3840px-Shopee.svg.png',
+        merkle: 'https://content.partnerpage.io/eyJidWNrZXQiOiJwYXJ0bmVycGFnZS5wcm9kIiwia2V5IjoibWVkaWEvY29udGFjdF9pbWFnZXMvZGNjNmVkZjktNzUxOS00MWNmLTg1MzAtNTlmNjQ2N2UzNjU1LzY3ZDY0OWExLThkNDMtNDcwYS1hOWI0LTcyMDVhZWM2NGUyYS5wbmciLCJlZGl0cyI6eyJ0b0Zvcm1hdCI6IndlYnAiLCJyZXNpemUiOnsid2lkdGgiOjEyMDAsImhlaWdodCI6NjAwLCJmaXQiOiJjb250YWluIiwiYmFja2dyb3VuZCI6eyJyIjoyNTUsImciOjI1NSwiYiI6MjU1LCJhbHBoYSI6MH19fX0='
+      },
+      ids: {
+        gtm: 'GTM-SHPSG01',
+        webStream: 'G-SHPSG99',
+        appStream: 'APP-SG02',
+        googleAdsAccount: '882-419-0021',
+        bqProject: 'shopee-sg-analytics-prod'
+      },
+      simulation: {
+        queuedOrders: 150,
+        revenueAtRisk: '$12.4K'
+      }
+    };
+
+    // Apply Theme & Client Config to DOM
+    (function applyConfig() {
+      const root = document.documentElement.style;
+      root.setProperty('--brand', CLIENT_CONFIG.colors.primary);
+      root.setProperty('--brand-dark', CLIENT_CONFIG.colors.primaryDark);
+      root.setProperty('--brand-tint', CLIENT_CONFIG.colors.tint);
+      root.setProperty('--brand-border', CLIENT_CONFIG.colors.border);
+
+      document.getElementById('logo-client').src = CLIENT_CONFIG.logos.client;
+      document.getElementById('logo-client').alt = `${CLIENT_CONFIG.clientName} Logo`;
+      document.getElementById('logo-merkle').src = CLIENT_CONFIG.logos.merkle;
+      document.getElementById('edition-label').textContent = CLIENT_CONFIG.editionLabel;
+
+      const reportBtn = document.getElementById('btn-data-manager-report');
+      if (reportBtn && CLIENT_CONFIG.dataManagerReportUrl) {
+        reportBtn.href = CLIENT_CONFIG.dataManagerReportUrl;
+      }
+
+      document.getElementById('label-gtm-id').textContent = CLIENT_CONFIG.ids.gtm;
+      document.getElementById('label-crm-name').textContent = `${CLIENT_CONFIG.clientName} CRM & Orders`;
+      document.getElementById('label-sdk-sub').textContent = `${CLIENT_CONFIG.clientName} iOS & Android`;
+      document.getElementById('label-web-stream').textContent = CLIENT_CONFIG.ids.webStream;
+      document.getElementById('label-prop-web').textContent = `${CLIENT_CONFIG.clientName} Web`;
+      document.getElementById('label-app-stream').textContent = CLIENT_CONFIG.ids.appStream;
+      document.getElementById('label-prop-app').textContent = `${CLIENT_CONFIG.clientName} App`;
+      document.getElementById('label-gads-name').textContent = `Google Ads (${CLIENT_CONFIG.clientName})`;
+    })();
+
+    // Simulation State
+    let crmFixed = false;
+    let selectedNodeId = null;
+
+    const edges = [
+      { from: 'src-gtm', to: 'type-web', id: 'e1' },
+      { from: 'src-crm', to: 'type-offline', id: 'e2', isCrmEdge: true },
+      { from: 'src-sdk', to: 'type-app', id: 'e3' },
+      { from: 'type-web', to: 'prop-web', id: 'e4' },
+      { from: 'type-offline', to: 'prop-web', id: 'e5', isCrmEdge: true },
+      { from: 'type-app', to: 'prop-app', id: 'e6' },
+      { from: 'prop-web', to: 'exp-gads', id: 'e7' },
+      { from: 'prop-web', to: 'exp-bq', id: 'e8' },
+      { from: 'prop-app', to: 'exp-gads', id: 'e9' },
+      { from: 'prop-app', to: 'exp-bq', id: 'e10' }
+    ];
+
+    const nodeDetails = {
+      'src-gtm': {
+        category: 'Data Source',
+        title: 'Google Tag Manager (Web)',
+        status: 'Healthy',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: `Owned by Web Engineering. Fires client-side GA4 tags on ${CLIENT_CONFIG.domain} and passes transaction_id on checkout.`,
+        meta: `Container: ${CLIENT_CONFIG.ids.gtm} · Last hit: 2 mins ago`
+      },
+      'src-crm': {
+        category: 'Data Source',
+        title: `${CLIENT_CONFIG.clientName} CRM & Backend Orders`,
+        get status() { return crmFixed ? 'Restored' : 'Error · Auth Expired'; },
+        get statusClass() { return crmFixed ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'; },
+        get desc() {
+          return crmFixed
+            ? `OAuth token refreshed. Server-side purchase logs are syncing again via the Data Manager API and deduplicating against web events.`
+            : `API OAuth token expired 4 hours ago. ${CLIENT_CONFIG.simulation.queuedOrders} offline orders (~${CLIENT_CONFIG.simulation.revenueAtRisk} in attributed revenue) are queued and not reaching GA4 or Google Ads.`;
+        },
+        get meta() {
+          return crmFixed
+            ? `Status: 200 OK · ${CLIENT_CONFIG.simulation.queuedOrders} queued orders recovered`
+            : `Error: 401_TOKEN_EXPIRED · Impact: Missing ad-blocked purchase recovery`;
+        },
+        actionable: true
+      },
+      'src-sdk': {
+        category: 'Data Source',
+        title: 'Firebase App SDK',
+        status: 'Healthy',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: `Streams native iOS and Android in-app events along with app_instance_id for cross-device attribution.`,
+        meta: 'SDK: v10.24 · Active platforms: iOS, Android'
+      },
+      'type-web': {
+        category: 'Data Type',
+        title: 'Web Behavioral & Purchase Events',
+        status: 'Active',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: 'Standard browser events (page_view, add_to_cart, purchase) collected via client-side tagging.',
+        meta: 'Ingestion: Real-time gtag'
+      },
+      'type-offline': {
+        category: 'Data Type',
+        title: 'Offline Purchase Events (Multi-Source)',
+        get status() { return crmFixed ? 'Active' : 'Delayed'; },
+        get statusClass() { return crmFixed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'; },
+        desc: 'Server-side order payloads carrying transaction_id, value, currency, and hashed User-Provided Data (UPD).',
+        meta: 'Deduplication key: transaction_id'
+      },
+      'type-app': {
+        category: 'Data Type',
+        title: 'In-App Conversions',
+        status: 'Active',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: 'Mobile checkout events tied to app_instance_id and unified into your GA4 360 property.',
+        meta: 'Ingestion: Firebase SDK'
+      },
+      'prop-web': {
+        category: 'Property & Stream',
+        title: `${CLIENT_CONFIG.clientName} Web Stream (${CLIENT_CONFIG.ids.webStream})`,
+        status: 'Healthy',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: 'Merges client-side GTM hits with server-side CRM imports, automatically deduplicating matching transaction_ids.',
+        meta: `Source Property: ${CLIENT_CONFIG.clientName} Production (GA4 360)`
+      },
+      'prop-app': {
+        category: 'Property & Stream',
+        title: `${CLIENT_CONFIG.clientName} App Stream`,
+        status: 'Healthy',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: 'Consolidates iOS and Android telemetry into the same GA4 360 Source Property.',
+        meta: `Stream ID: ${CLIENT_CONFIG.ids.appStream}`
+      },
+      'exp-gads': {
+        category: 'Data Export',
+        title: `Google Ads (${CLIENT_CONFIG.clientName})`,
+        status: 'Connected',
+        statusClass: 'bg-emerald-100 text-emerald-800',
+        desc: 'Receives deduplicated Key Events and audiences for Smart Bidding—confirming no separate conversion import is needed.',
+        meta: `Account ID: ${CLIENT_CONFIG.ids.googleAdsAccount} · Auto-tagging: On`
+      },
+      'exp-bq': {
+        category: 'Data Export',
+        title: 'BigQuery Warehouse',
+        status: 'Streaming',
+        statusClass: 'bg-indigo-100 text-indigo-800',
+        desc: 'Streams raw event-level web, app, and recovered offline purchase data for BI and custom attribution.',
+        meta: `Project: ${CLIENT_CONFIG.ids.bqProject} · Mode: Streaming + Daily`
+      }
+    };
+
+    const svg = document.getElementById('map-svg');
+    const mapCanvas = document.getElementById('map-canvas');
+    const viewMini = document.getElementById('view-mini-map');
+    const viewExpanded = document.getElementById('view-expanded-map');
+
+    function drawConnections() {
+      const canvasRect = mapCanvas.getBoundingClientRect();
+      if (canvasRect.width === 0) return;
+
+      svg.innerHTML = '';
+
+      edges.forEach(edge => {
+        const fromEl = document.getElementById(`node-${edge.from}`);
+        const toEl = document.getElementById(`node-${edge.to}`);
+        if (!fromEl || !toEl) return;
+
+        const fromRect = fromEl.getBoundingClientRect();
+        const toRect = toEl.getBoundingClientRect();
+
+        const x1 = fromRect.right - canvasRect.left;
+        const y1 = fromRect.top + fromRect.height / 2 - canvasRect.top;
+        const x2 = toRect.left - canvasRect.left;
+        const y2 = toRect.top + toRect.height / 2 - canvasRect.top;
+
+        const ctrlOffset = (x2 - x1) * 0.5;
+        const d = `M ${x1} ${y1} C ${x1 + ctrlOffset} ${y1}, ${x2 - ctrlOffset} ${y2}, ${x2} ${y2}`;
+
+        const basePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        basePath.setAttribute('d', d);
+        basePath.setAttribute('id', `path-${edge.id}`);
+        basePath.classList.add('connector-path');
+
+        const isBroken = edge.isCrmEdge && !crmFixed;
+        if (isBroken) basePath.classList.add('broken');
+        svg.appendChild(basePath);
+
+        // Animated flow overlay for healthy paths
+        if (!isBroken) {
+          const flowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          flowPath.setAttribute('d', d);
+          flowPath.setAttribute('id', `flow-${edge.id}`);
+          flowPath.classList.add('connector-flow');
+          svg.appendChild(flowPath);
+        }
+      });
+
+      if (selectedNodeId) highlightLineage(selectedNodeId);
+    }
+
+    function getConnectedGraph(startNodeId) {
+      const visitedNodes = new Set([startNodeId]);
+      const visitedEdges = new Set();
+
+      // Downstream
+      let queue = [startNodeId];
+      while (queue.length) {
+        const curr = queue.shift();
+        edges.forEach(e => {
+          if (e.from === curr && !visitedEdges.has(e.id)) {
+            visitedEdges.add(e.id);
+            visitedNodes.add(e.to);
+            queue.push(e.to);
+          }
+        });
+      }
+
+      // Upstream
+      queue = [startNodeId];
+      while (queue.length) {
+        const curr = queue.shift();
+        edges.forEach(e => {
+          if (e.to === curr && !visitedEdges.has(e.id)) {
+            visitedEdges.add(e.id);
+            visitedNodes.add(e.from);
+            queue.push(e.from);
+          }
+        });
+      }
+
+      return { visitedNodes, visitedEdges };
+    }
+
+    function highlightLineage(nodeId) {
+      const { visitedNodes, visitedEdges } = getConnectedGraph(nodeId);
+
+      document.querySelectorAll('.map-node').forEach(el => {
+        const id = el.dataset.node;
+        el.classList.toggle('highlighted', visitedNodes.has(id));
+        el.classList.toggle('dimmed', !visitedNodes.has(id));
+      });
+
+      edges.forEach(e => {
+        const active = visitedEdges.has(e.id);
+        const basePath = document.getElementById(`path-${e.id}`);
+        const flowPath = document.getElementById(`flow-${e.id}`);
+        if (basePath) {
+          basePath.classList.toggle('highlighted', active);
+          basePath.classList.toggle('dimmed', !active);
+        }
+        if (flowPath) {
+          flowPath.classList.toggle('highlighted', active);
+          flowPath.classList.toggle('dimmed', !active);
+        }
+      });
+    }
+
+    function clearHighlight() {
+      if (selectedNodeId) {
+        highlightLineage(selectedNodeId);
+        return;
+      }
+      document.querySelectorAll('.map-node').forEach(el => el.classList.remove('dimmed', 'highlighted'));
+      document.querySelectorAll('.connector-path, .connector-flow').forEach(p => p.classList.remove('dimmed', 'highlighted'));
+    }
+
+    function showSummaryCard(nodeId) {
+      const data = nodeDetails[nodeId];
+      if (!data) return;
+
+      selectedNodeId = nodeId;
+      document.querySelectorAll('.map-node').forEach(el => el.classList.remove('selected'));
+      document.getElementById(`node-${nodeId}`).classList.add('selected');
+      highlightLineage(nodeId);
+
+      document.getElementById('summary-empty').classList.add('hidden');
+      document.getElementById('summary-content').classList.remove('hidden');
+
+      document.getElementById('card-category').textContent = data.category;
+      const statusEl = document.getElementById('card-status');
+      statusEl.textContent = data.status;
+      statusEl.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${data.statusClass}`;
+
+      document.getElementById('card-title').textContent = data.title;
+      document.getElementById('card-desc').textContent = data.desc;
+      document.getElementById('card-meta').textContent = data.meta;
+
+      const actionsEl = document.getElementById('card-actions');
+      actionsEl.innerHTML = '';
+
+      if (data.actionable && !crmFixed) {
+        const fixBtn = document.createElement('button');
+        fixBtn.type = 'button';
+        fixBtn.className = 'bg-brand text-white font-semibold py-2 px-4 rounded-lg text-sm shadow-sm transition-colors flex items-center gap-2';
+        fixBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> Refresh Token &amp; Fix`;
+        fixBtn.addEventListener('click', fixCrmConnection);
+        actionsEl.appendChild(fixBtn);
+      }
+    }
+
+    function updateHealthUI() {
+      const crmNode = document.getElementById('node-src-crm');
+      const crmBadge = document.getElementById('crm-badge');
+      const crmDot = document.getElementById('crm-dot');
+      const healthBadge = document.getElementById('health-badge');
+      const healthDot = document.getElementById('health-dot');
+      const healthText = document.getElementById('health-text');
+      const miniTag = document.getElementById('mini-error-tag');
+      const resetBtn = document.getElementById('btn-reset');
+
+      if (crmFixed) {
+        crmNode.className = 'map-node bg-white border border-emerald-400 rounded-xl p-3.5 shadow-sm';
+        crmBadge.textContent = 'Synced · Restored';
+        crmBadge.className = 'text-[10px] font-bold uppercase text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded';
+        crmDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+
+        healthBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors';
+        healthDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        healthText.textContent = `All Healthy · ${CLIENT_CONFIG.simulation.queuedOrders} Orders Recovered`;
+
+        miniTag.textContent = 'All Healthy';
+        miniTag.className = 'mt-2 inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+        resetBtn.classList.remove('hidden');
+      } else {
+        crmNode.className = 'map-node bg-red-50/50 border-2 border-red-400 rounded-xl p-3.5 shadow-sm';
+        crmBadge.textContent = 'Error · Click to Fix';
+        crmBadge.className = 'text-[10px] font-bold uppercase text-red-700 bg-red-100 px-2 py-0.5 rounded';
+        crmDot.className = 'w-2 h-2 rounded-full bg-red-500 animate-pulse';
+
+        healthBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 transition-colors';
+        healthDot.className = 'w-2 h-2 rounded-full bg-red-500 animate-pulse';
+        healthText.textContent = `1 Error · ${CLIENT_CONFIG.simulation.queuedOrders} Orders Queued (${CLIENT_CONFIG.simulation.revenueAtRisk})`;
+
+        miniTag.textContent = '1 Error';
+        miniTag.className = 'mt-2 inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700';
+        resetBtn.classList.add('hidden');
+      }
+    }
+
+    function fixCrmConnection() {
+      crmFixed = true;
+      updateHealthUI();
+      drawConnections();
+      showSummaryCard('src-crm');
+    }
+
+    function resetSimulation() {
+      crmFixed = false;
+      selectedNodeId = null;
+      updateHealthUI();
+      document.querySelectorAll('.map-node').forEach(el => el.classList.remove('selected', 'dimmed', 'highlighted'));
+      document.getElementById('summary-content').classList.add('hidden');
+      document.getElementById('summary-empty').classList.remove('hidden');
+      drawConnections();
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.map-node').forEach(nodeEl => {
+      const nodeId = nodeEl.dataset.node;
+      nodeEl.addEventListener('mouseenter', () => highlightLineage(nodeId));
+      nodeEl.addEventListener('mouseleave', clearHighlight);
+      nodeEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showSummaryCard(nodeId);
+      });
+    });
+
+    mapCanvas.addEventListener('click', () => {
+      if (!selectedNodeId) return;
+      selectedNodeId = null;
+      document.querySelectorAll('.map-node').forEach(el => el.classList.remove('selected'));
+      clearHighlight();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+
+    const btnMini = document.getElementById('btn-mini-map');
+    const btnExpanded = document.getElementById('btn-expanded-map');
+
+    function switchToMini() {
+      viewExpanded.classList.add('hidden');
+      viewMini.classList.remove('hidden');
+      btnMini.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand text-white transition-colors';
+      btnExpanded.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-zinc-600 hover:text-zinc-900 transition-colors';
+    }
+
+    function switchToExpanded() {
+      viewMini.classList.add('hidden');
+      viewExpanded.classList.remove('hidden');
+      btnExpanded.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-brand text-white transition-colors';
+      btnMini.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-zinc-600 hover:text-zinc-900 transition-colors';
+      requestAnimationFrame(drawConnections);
+    }
+
+    btnMini.addEventListener('click', switchToMini);
+    btnExpanded.addEventListener('click', switchToExpanded);
+    document.getElementById('btn-expand-from-mini').addEventListener('click', switchToExpanded);
+
+    // Google Sites Iframe-safe resizing
+    updateHealthUI();
+    const resizeObserver = new ResizeObserver(() => {
+      if (!viewExpanded.classList.contains('hidden')) {
+        drawConnections();
+      }
+    });
+    resizeObserver.observe(mapCanvas);
+
+    window.addEventListener('load', drawConnections);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(drawConnections);
+    }
+    setTimeout(drawConnections, 300);
+  </script>
+</body>
+</html>
